@@ -2,7 +2,7 @@
 
 我的技能基底。技能自己写、自己改，工作流长在这里；不再 vendor 一整批上游技能。
 
-**现在的状态**：`skills/` 里有第一个自写技能 `using-git-push`（推送前核对现状层）；工作流技能还在定义阶段；`docs/` 里是上一轮 `dev-workflow` 的设计史。
+**现在的状态**：`skills/` 里有第一个自写技能 `using-git-push`（推送前核对现状层）；工作流技能还在定义阶段；产物样例（`docs/` 该长什么样）在 `examples/artifacts/`，不是本仓库的现状文档。
 
 ## 结构
 
@@ -11,8 +11,7 @@ skills/<name>/SKILL.md   技能本体：目录名 = frontmatter.name
 skills/<name>/scripts/   技能自带脚本（需要校验时）
 skills.json              来源清单（schema 2）：origin、upstream、contentDigest
 tools/                   装到本机（install）、比对上游（update）
-docs/current/            现状层，唯一信源
-docs/workflow/<slug>/    工作层：每次需求的设计、计划、证据
+examples/artifacts/      产物样例：一个需求收尾后 `docs/` 长什么样（不是本仓库现状）
 LICENSES/                带进来的上游许可证原件
 ```
 
