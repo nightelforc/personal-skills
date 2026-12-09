@@ -2,12 +2,13 @@
 
 我的技能基底。技能自己写、自己改，工作流长在这里；不再 vendor 一整批上游技能。
 
-**现在的状态**：`skills/` 是空的；`docs/` 里是上一轮 `dev-workflow` 的设计史，工作流技能要从它长出来。
+**现在的状态**：`skills/` 里有第一个自写技能 `using-git-push`（推送前核对现状层）；工作流技能还在定义阶段；`docs/` 里是上一轮 `dev-workflow` 的设计史。
 
 ## 结构
 
 ```
 skills/<name>/SKILL.md   技能本体：目录名 = frontmatter.name
+skills/<name>/scripts/   技能自带脚本（需要校验时）
 skills.json              来源清单（schema 2）：origin、upstream、contentDigest
 tools/                   装到本机（install）、比对上游（update）
 docs/current/            现状层，唯一信源
@@ -52,6 +53,8 @@ LICENSES/                带进来的上游许可证原件
 .\tools\update-skills.ps1                   # 只报差异，不动文件
 .\tools\update-skills.ps1 -Apply            # 覆盖「本地没改过、上游变了」的技能
 .\tools\update-skills.ps1 -Snapshot         # 把当前内容记成新基线
+
+.\skills\using-git-push\scripts\prepush-check.ps1   # 推送前核对现状层（0 可推 / 1 有不一致 / 2 前置不满足）
 ```
 
 `update-skills.ps1` 默认走本机 7892 代理（`-NoProxy` / `SKILLS_PROXY` 可改）。清单为空时两个脚本都直接退出，不报错。

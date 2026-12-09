@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "glob": "skills/*/SKILL.md",
+      "docs": ["docs/current/skills-index.md"],
+      "reason": "技能的触发方式或职责变了，索引要跟"
+    },
+    {
+      "glob": "skills/*/scripts/**",
+      "docs": ["docs/current/skills-index.md"],
+      "reason": "技能脚本变了，索引里的关键文件要跟"
+    },
+    {
+      "glob": "skills.json",
+      "docs": ["docs/current/skills-index.md", "docs/current/PROJECT.md"],
+      "reason": "来源清单变化影响技能索引与模块地图"
+    },
+    {
+      "glob": "tools/*.ps1",
+      "docs": ["docs/current/PROJECT.md"],
+      "reason": "仓库工具的用法或参数可能变了"
+    }
+  ]
+}
