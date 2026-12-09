@@ -43,8 +43,12 @@ if (Test-Path $Target) {
     }
 }
 
-$dirs = Get-ChildItem $srcRoot -Directory | Where-Object { -not $Skills -or $Skills -contains $_.Name }
-if (-not $dirs) { throw "没有匹配的技能: $($Skills -join ', ')" }
+$dirs = @(Get-ChildItem $srcRoot -Directory | Where-Object { -not $Skills -or $Skills -contains $_.Name })
+if (-not $dirs.Count) {
+    if ($Skills) { throw "没有匹配的技能: $($Skills -join ', ')" }
+    "skills/ 为空，没有可安装的技能。等第一批技能进来再跑。"
+    exit 0
+}
 
 $rows = @()
 $changed = 0

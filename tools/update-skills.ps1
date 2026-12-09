@@ -88,14 +88,27 @@ function Write-Manifest {
 }
 
 $m = Get-Content $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
-$localRewrite = @($m.skills | Where-Object { $_.origin -eq 'local-rewrite' } | ForEach-Object { $_.name })
-$targets = @($m.skills | Where-Object { $_.origin -ne 'local-rewrite' -and (-not $Only -or $Only -contains $_.name) })
+$all = @($m.skills)
+if (-not $all.Count) {
+    "skills.json 清单为空，没有需要比对的上游技能。"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    exit 0
+}
+$localOnly = @($all | Where-Object { -not $_.upstream } | ForEach-Object { $_.name })
+$targets = @($all | Where-Object { $_.upstream -and (-not $Only -or $Only -contains $_.name) })
 
-if ($localRewrite.Count) { "跳过本地重写技能（不覆盖）: $($localRewrite -join ', ')" }
+if ($localOnly.Count) { "跳过没有上游的技能（不覆盖）: $($localOnly -join ', ')" }
+if (-not $targets.Count) {
+    "没有需要比对的上游技能。"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    exit 0
+}
 
 if ($Snapshot) {
-    foreach ($s in $m.skills) {
-        $s | Add-Member -NotePropertyName contentDigest -NotePropertyValue (DirDigest (Join-Path $skillsDir $s.name)) -Force
+    foreach ($s in @($m.skills)) {
+        $dir = Join-Path $skillsDir $s.name
+        if (-not (Test-Path $dir)) { "跳过（目录不存在）: $($s.name)"; continue }
+        $s | Add-Member -NotePropertyName contentDigest -NotePropertyValue (DirDigest $dir) -Force
     }
     Write-Manifest
     "已把 $($m.skills.Count) 个技能当前内容记为基线。"
@@ -147,6 +160,7 @@ $rows | Format-Table -AutoSize -Wrap
 
 if (-not $Apply) {
     "`n$($toApply.Count) 个技能可更新；加 -Apply 才会写入。"
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
     exit 0
 }
 if (-not $toApply.Count) { "没有需要更新的技能。"; exit 0 }
