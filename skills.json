@@ -8,9 +8,10 @@
       "name": "using-git-push",
       "origin": "local",
       "upstream": null,
-      "contentDigest": "sha256:f1e8088625ea3c369709f112ed8aafcae1aba515e7b1ca0a553730286c643270",
+      "contentDigest": "sha256:acc7d1e80be7395a214dd7ef1003cf05bb1ad68a6b9e0f3c9620be18a0124b21",
       "files": 3,
-      "note": "推送前核对 docs/current 与未推送改动；规则表在 scripts/prepush-rules.json"
+      "bytes": 13369,
+      "note": "推送前核对 docs/current 与未推送改动；仓库没有 docs/current 时明确跳过（退出码 2）；规则表在 scripts/prepush-rules.json"
     }
   ]
 }

@@ -97,6 +97,12 @@ if (-not $Repo) {
 $Repo = (Resolve-Path -LiteralPath $Repo).Path
 $Repo = $Repo.TrimEnd('\', '/')
 
+$curDir = Join-Path $Repo 'docs/current'
+if (-not (Test-Path -LiteralPath $curDir)) {
+    Emit -Ok $false -ErrorText '没有 docs/current/，该仓库没有可核对的现状层；跳过检查（不算通过）'
+    exit 2
+}
+
 $dirty = @(& git -C $Repo status --porcelain 2>$null)
 if (($dirty.Count -gt 0) -and (-not $AllowDirty)) {
     Emit -Ok $false -ErrorText ("工作区有 {0} 处未提交改动；文档只描述已提交的现实，先提交或暂存" -f $dirty.Count)
@@ -183,14 +189,12 @@ foreach ($rule in $rules) {
 }
 
 foreach ($doc in @($needDocs.Keys)) {
-    $exists = Test-Path -LiteralPath (Join-Path $Repo $doc)
-    $tail = if ($exists) { '' } else { '；但该文档还不存在' }
-    $issues.Add(("[规则] {0} 需确认：{1}{2}" -f $doc, (@($needDocs[$doc]) -join '；'), $tail))
+    if (-not (Test-Path -LiteralPath (Join-Path $Repo $doc))) { continue }
+    $issues.Add(("[规则] {0} 需确认：{1}" -f $doc, (@($needDocs[$doc]) -join '；')))
     [void]$seen.Add($doc)
 }
 
 $knownTop = @('skills', 'tools', 'docs', 'LICENSES', '.github', '.githooks')
-$curDir = Join-Path $Repo 'docs/current'
 if (Test-Path -LiteralPath $curDir) {
     foreach ($f in @(Get-ChildItem -LiteralPath $curDir -Filter *.md -File)) {
         $text = Get-Content -Raw -Encoding UTF8 -LiteralPath $f.FullName

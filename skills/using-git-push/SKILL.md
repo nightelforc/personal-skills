@@ -13,7 +13,9 @@ description: 推送前核对本地已提交未推送的改动是否让 docs/curr
 - `close-feature.ps1` 收尾的最后一步
 - 手上有一批已提交未推送的改动，准备离开这个项目一阵
 
-不适用：仓库没有 `docs/current/`（没有可核对的现状层）；工作区有未提交内容（先提交——文档只描述已提交的现实）。
+不适用：
+- 仓库根没有 `docs/current/`——没有可核对的现状层。**跳过，并在报告里写明「无现状层，未检查」**，不要假装通过（脚本此时退出码 2，就是这个意思）。
+- 工作区有未提交内容——先提交，文档只描述已提交的现实。
 
 ## 六步
 
@@ -32,11 +34,15 @@ description: 推送前核对本地已提交未推送的改动是否让 docs/curr
 
 | 类别 | 判据 | 出来的样子 |
 | --- | --- | --- |
-| 规则命中 | 改到的文件命中规则表的 glob | 「`docs/current/skills-index.md` 需确认（`skills/*/SKILL.md`，2 个文件）」 |
+| 规则命中 | 改到的文件命中规则表的 glob **且**目标文档存在 | 「`docs/current/PROJECT.md` 需确认（`skills/**`，2 个文件）」 |
 | 悬空引用 | `docs/current/*.md` 反引号里的路径在仓库里不存在 | 「PROJECT.md 里 `tools/x.ps1` 指向的路径不存在」 |
 | 现场图 | `docs/workflow/<slug>/` 的图与 `docs/current/` 同名图内容不同 | 「`sequence-*.md` 未合并（需求状态：执行中）」 |
 
-规则表在 `scripts/prepush-rules.json`；仓库根目录放 `.prepush-rules.json` 可覆盖。**加规则改一行，别改这份 SKILL.md。**
+规则表在 `scripts/prepush-rules.json`，两份自带的只是示例；仓库根放 `.prepush-rules.json` 可整体覆盖。**加规则改一行，别改这份 SKILL.md。** 规则表的一条长这样：
+
+```json
+{ "glob": "src/api/**", "docs": ["docs/current/sequence-request.md"], "reason": "接口改动，时序图要跟" }
+```
 
 ## 硬约束
 
