@@ -53,7 +53,7 @@ LICENSES/                带进来的上游许可证原件
 .\tools\update-skills.ps1 -Apply            # 覆盖「本地没改过、上游变了」的技能
 .\tools\update-skills.ps1 -Snapshot         # 把当前内容记成新基线
 
-.\skills\using-git-push\scripts\prepush-check.ps1   # 推送前核对现状层（0 可推 / 1 有不一致 / 2 前置不满足）
+skills\using-git-push\SKILL.md                     # 推送前核对现状层：纯指令，七条命令 + 判读表，无脚本
 ```
 
 `update-skills.ps1` 默认走本机 7892 代理（`-NoProxy` / `SKILLS_PROXY` 可改）。清单为空时两个脚本都直接退出，不报错。
