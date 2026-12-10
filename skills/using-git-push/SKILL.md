@@ -1,13 +1,14 @@
 ---
 name: using-git-push
-description: 推送前核对本地已提交未推送的改动是否让 docs/current 的现状过期。不一致就停下并列出要改的文档，等人决定；要改就改现状层、生成 docs 提交，再和代码提交一起推送。用于用户说推送/上传/推到远端，或需求收尾准备合并时。
+description: 推送前检查 docs/current 与本地已提交未推送的改动是否一致：命中规则、悬空引用、未合并的现场图会逐条列出，发现不一致就停下等人决定，更新后生成 docs 提交，再与代码提交一起推送。用于用户要求推送、上传、发布、合并到远端，或需求收尾时。
+disable-model-invocation: true
 ---
 
 # 推送前同步现状
 
 `docs/current/` 是「现在是什么样」的唯一信源。代码先走、现状层不跟，地图就开始骗人——AI 比人更容易被骗，它会照着旧地图自信地动手。这个技能把「改地图」钉在推送前，因为推送是唯一一个同时满足两件事的时刻：边界精确（未推送提交的集合查得到），且你反正都要做。
 
-这个技能是独立的：装到 `%USERPROFILE%\.agents\skills` 后对任意仓库可用，脚本和规则表跟着它走，不读任何特定项目的约定。它唯一的前提是——目标仓库里有 `docs/current/`。
+这个技能是独立的：装到本机技能目录后对任意仓库可用，脚本和规则表跟着它走，不读任何特定项目的约定。它唯一的前提是——目标仓库里有 `docs/current/`。
 
 ## 什么时候用
 
@@ -45,6 +46,18 @@ description: 推送前核对本地已提交未推送的改动是否让 docs/curr
 ```json
 { "glob": "src/api/**", "docs": ["docs/current/sequence-request.md"], "reason": "接口改动，时序图要跟" }
 ```
+
+## 一次真实回合
+
+仓库里改了 `tools/a.ps1`，规则表把它映射到 `docs/current/PROJECT.md`：
+
+```
+发现 1 处不一致，先处理再推送：
+  - [规则] docs/current/PROJECT.md 需确认：tools/**（1 个文件：tools/a.ps1）
+exit=1
+```
+
+人确认后更新 PROJECT.md 的模块地图，提交 `docs: 模块地图补 tools/a.ps1（覆盖 a1b2c3d..d4e5f6a）`，重跑检查拿到 `"ok": true`，再 `git push`。
 
 ## 硬约束
 
