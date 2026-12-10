@@ -4,9 +4,9 @@
 
 .DESCRIPTION
     只读检查，不改任何文件。退出码：
-      0  通过，可以推送
+      0  通过，可以推送（或没有未推送提交）
       1  发现不一致，需先更新现状层
-      2  前置条件不满足（脏工作区、没有上游分支等）
+      2  前置条件不满足（脏工作区、没有可比较的基准、没有 docs/current）
 
 .EXAMPLE
     .\prepush-check.ps1
@@ -24,6 +24,21 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+$script:GitCode = 0
+
+function gitq {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$GitArgs)
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & git @GitArgs 2>$null
+        $script:GitCode = $LASTEXITCODE
+        return $out
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
 
 function Glob-ToRegex {
     param([string]$Glob)
@@ -87,8 +102,8 @@ function Emit {
 }
 
 if (-not $Repo) {
-    $top = & git rev-parse --show-toplevel 2>$null
-    if (($LASTEXITCODE -ne 0) -or (-not $top)) {
+    $top = gitq rev-parse --show-toplevel
+    if (($script:GitCode -ne 0) -or (-not $top)) {
         Emit -Ok $false -ErrorText '不在 git 仓库里'
         exit 2
     }
@@ -103,47 +118,46 @@ if (-not (Test-Path -LiteralPath $curDir)) {
     exit 2
 }
 
-$dirty = @(& git -C $Repo status --porcelain 2>$null)
+$dirty = @(gitq -C $Repo status --porcelain)
 if (($dirty.Count -gt 0) -and (-not $AllowDirty)) {
     Emit -Ok $false -ErrorText ("工作区有 {0} 处未提交改动；文档只描述已提交的现实，先提交或暂存" -f $dirty.Count)
     exit 2
 }
 
 if (-not $Base) {
-    $up = & git -C $Repo rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>$null
-    if (($LASTEXITCODE -eq 0) -and $up) {
+    $up = gitq -C $Repo rev-parse --abbrev-ref --symbolic-full-name '@{upstream}'
+    if (($script:GitCode -eq 0) -and $up) {
         $Base = $up
     }
 }
 if (-not $Base) {
-    Emit -Ok $false -ErrorText '当前分支没有跟踪的上游；用 -Base origin/main 指定比较基准'
+    $branch = gitq -C $Repo rev-parse --abbrev-ref HEAD
+    if (($script:GitCode -eq 0) -and $branch -and ($branch -ne 'HEAD')) {
+        $candidate = "origin/$branch"
+        gitq -C $Repo rev-parse --verify --quiet "refs/remotes/$candidate" | Out-Null
+        if ($script:GitCode -eq 0) {
+            $Base = $candidate
+        }
+    }
+}
+if (-not $Base) {
+    Emit -Ok $false -ErrorText '当前分支没有上游，也没有 origin/<当前分支>；用 -Base <ref> 指定比较基准'
     exit 2
 }
 
-$hashes = @(& git -C $Repo log --format=%h "$Base..HEAD" 2>$null)
+$mergeBase = gitq -C $Repo merge-base $Base HEAD
+if (($script:GitCode -ne 0) -or (-not $mergeBase)) {
+    $mergeBase = $Base
+}
+$range = "$mergeBase..HEAD"
+
+$hashes = @(gitq -C $Repo log --format=%h $range)
 $commitCount = @($hashes).Count
 if ($commitCount -eq 0) {
     Emit -Ok $true -BaseRef $Base -Commits 0
     exit 0
 }
-
-function Get-ChangedMap {
-    param([string]$Range)
-    $m = @{}
-    foreach ($line in @(& git -C $Repo diff --name-status $Range 2>$null)) {
-        if (-not $line) { continue }
-        $parts = $line -split "`t"
-        if ($parts.Count -ge 3) {
-            $m[$parts[2]] = $parts[0].Substring(0, 1)
-        } elseif ($parts.Count -ge 2) {
-            $m[$parts[1]] = $parts[0].Substring(0, 1)
-        }
-    }
-    return $m
-}
-
-$statusMap = Get-ChangedMap "$Base..HEAD"
-$changed = @($statusMap.Keys)
+$changed = @(gitq -C $Repo diff --name-only $range)
 
 if (-not $RulesFile) {
     $candidates = @(
@@ -167,20 +181,15 @@ $needDocs = New-Object System.Collections.Specialized.OrderedDictionary
 foreach ($rule in $rules) {
     if (-not $rule.glob) { continue }
     $rx = Glob-ToRegex $rule.glob
+    $hits = @($changed | Where-Object { $rx.IsMatch($_) })
+    if ($hits.Count -eq 0) { continue }
+    $sample = @()
+    foreach ($h in @($hits | Select-Object -First 3)) {
+        $sample += $h
+    }
     foreach ($doc in @($rule.docs)) {
         if (-not $doc) { continue }
-        # 只看「这个文档上次被改之后」的提交：现状层更新过就不该再为旧改动报警
-        $scope = $statusMap
-        $last = & git -C $Repo log -1 --format=%H -- $doc 2>$null
-        if ($last) {
-            $scope = Get-ChangedMap "$last..HEAD"
-        }
-        $hits = @(@($scope.Keys) | Where-Object { $rx.IsMatch($_) })
-        if ($hits.Count -eq 0) { continue }
-        $sample = @()
-        foreach ($h in @($hits | Select-Object -First 3)) {
-            $sample += ("{0} {1}" -f $scope[$h], $h)
-        }
+        if (-not (Test-Path -LiteralPath (Join-Path $Repo $doc))) { continue }
         if (-not $needDocs.Contains($doc)) {
             $needDocs[$doc] = @()
         }
@@ -189,34 +198,30 @@ foreach ($rule in $rules) {
 }
 
 foreach ($doc in @($needDocs.Keys)) {
-    if (-not (Test-Path -LiteralPath (Join-Path $Repo $doc))) { continue }
     $issues.Add(("[规则] {0} 需确认：{1}" -f $doc, (@($needDocs[$doc]) -join '；')))
-    [void]$seen.Add($doc)
 }
 
 $knownTop = @('skills', 'tools', 'docs', 'LICENSES', '.github', '.githooks')
-if (Test-Path -LiteralPath $curDir) {
-    foreach ($f in @(Get-ChildItem -LiteralPath $curDir -Filter *.md -File)) {
-        $text = Get-Content -Raw -Encoding UTF8 -LiteralPath $f.FullName
-        $docRel = $f.FullName.Substring($Repo.Length + 1).Replace('\', '/')
-        foreach ($m in [regex]::Matches($text, '`([^`\r\n]+)`')) {
-            $raw = $m.Groups[1].Value.Trim()
-            if ($raw -match '[<>*$%{}|]') { continue }
-            if ($raw -match '^[A-Za-z]+://') { continue }
-            if ($raw -match '^[A-Za-z]:') { continue }
-            if ($raw -match '\.\.(?!\/)') { continue }
-            $head = ($raw -split '\s+')[0]
-            if (-not $head) { continue }
-            $norm = $head -replace '\\', '/'
-            $norm = $norm -replace '^\./', ''
-            if (-not ($norm -match '/')) { continue }
-            $firstSeg = ($norm -split '/')[0]
-            if ($knownTop -notcontains $firstSeg) { continue }
-            if (Test-Path -LiteralPath (Join-Path $Repo $norm)) { continue }
-            $key = "ref|$docRel|$raw"
-            if ($seen.Add($key)) {
-                $issues.Add(("[引用] {0} 里 {1} 指向的路径不存在" -f $docRel, $raw))
-            }
+foreach ($f in @(Get-ChildItem -LiteralPath $curDir -Filter *.md -File)) {
+    $text = Get-Content -Raw -Encoding UTF8 -LiteralPath $f.FullName
+    $docRel = $f.FullName.Substring($Repo.Length + 1).Replace('\', '/')
+    foreach ($m in [regex]::Matches($text, '`([^`\r\n]+)`')) {
+        $raw = $m.Groups[1].Value.Trim()
+        if ($raw -match '[<>*$%{}|]') { continue }
+        if ($raw -match '^[A-Za-z]+://') { continue }
+        if ($raw -match '^[A-Za-z]:') { continue }
+        if ($raw -match '\.\.(?!\/)') { continue }
+        $head = ($raw -split '\s+')[0]
+        if (-not $head) { continue }
+        $norm = $head -replace '\\', '/'
+        $norm = $norm -replace '^\./', ''
+        if (-not ($norm -match '/')) { continue }
+        $firstSeg = ($norm -split '/')[0]
+        if ($knownTop -notcontains $firstSeg) { continue }
+        if (Test-Path -LiteralPath (Join-Path $Repo $norm)) { continue }
+        $key = "ref|$docRel|$raw"
+        if ($seen.Add($key)) {
+            $issues.Add(("[引用] {0} 里 {1} 指向的路径不存在" -f $docRel, $raw))
         }
     }
 }

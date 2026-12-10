@@ -16,3 +16,5 @@ docs/workflow/<slug>/   工作层：prd / spec / plan / task / review + evidence
 ## 注意
 
 样例里的图描述的是「`dev-workflow` v4 技能在这个仓库落地」这件事，里面的路径（`skills/dev-workflow/…`、`tools/*.ps1`）只在那个语境下成立；复制到别的仓库必须按那边的模块重画，不能照抄。
+
+搬进目标仓库后先空跑一次 `using-git-push` 的检查器：样例里引用的 `tools/`、`skills/`、`LICENSES/` 在多数仓库并不存在，会如实报成悬空引用——照着改掉它们，或者删掉用不上的图，别让样例的旧路径留在现状层里。

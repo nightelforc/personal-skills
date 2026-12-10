@@ -1,16 +1,16 @@
 {
   "repo": "personal-skills",
   "schema": 2,
-  "generatedAt": "2026-12-09T21:08:00+08:00",
+  "generatedAt": "2026-12-10T09:24:54+08:00",
   "description": "个人技能基底：只放自己写或改的技能；上游技能以 vendored 快照带入时在条目里记 upstream",
   "skills": [
     {
       "name": "using-git-push",
       "origin": "local",
       "upstream": null,
-      "contentDigest": "sha256:acc7d1e80be7395a214dd7ef1003cf05bb1ad68a6b9e0f3c9620be18a0124b21",
+      "contentDigest": "sha256:2b4a135ce642b398e11b861bcc8d808393e04b12850631b2b284e6427c37a0c4",
       "files": 3,
-      "bytes": 13369,
+      "bytes": 14113,
       "note": "推送前核对 docs/current 与未推送改动；仓库没有 docs/current 时明确跳过（退出码 2）；规则表在 scripts/prepush-rules.json"
     }
   ]
